@@ -42,7 +42,7 @@ assert.equal(renderRollSymbols([]), "");
 const symbolsHtml = renderRollSymbols(symbols, localize);
 assert.match(symbolsHtml, /^<div class="wod5e-mage-roll-symbols">/);
 assert.match(symbolsHtml, /wod5e-mage-roll-symbol-sphere" title="Forze"><img src="[^"]*forces\.png" alt="Forze"><\/span>/);
-assert.match(symbolsHtml, /wod5e-mage-roll-symbol-scope" title="Potenza 2"><i class="fa-solid fa-burst" aria-hidden="true"><\/i><b>2<\/b>/);
+assert.match(symbolsHtml, /wod5e-mage-roll-symbol-scope" title="Intensità 2"><i class="fa-solid fa-burst" aria-hidden="true"><\/i><b>2<\/b>/);
 assert.match(symbolsHtml, /wod5e-mage-roll-symbol-arete"[^>]*><img [^>]*arete\.svg[^>]*><b>\+3<\/b>/);
 
 // La scritta grande, in chiaro.
@@ -78,7 +78,7 @@ assert.equal(
   '<details class="wod5e-mage-roll-card-details"><summary>Dettagli</summary><div class="wod5e-mage-roll-card">'
   + row("goal", "Obiettivo", "Ferire con un'onda &lt;d'urto&gt;")
   + row("spheres", "Sfere", '<span class="wod5e-mage-roll-symbol wod5e-mage-roll-symbol-sphere" title="Forze"><img src="modules/wod5e-mage/assets/icons/sheet/forces.png" alt="Forze"></span>')
-  + row("scopes", "Ambiti", '<span class="wod5e-mage-roll-symbol wod5e-mage-roll-symbol-scope" title="Potenza 2"><i class="fa-solid fa-burst" aria-hidden="true"></i><b>2</b></span>')
+  + row("scopes", "Ambiti", '<span class="wod5e-mage-roll-symbol wod5e-mage-roll-symbol-scope" title="Intensità 2"><i class="fa-solid fa-burst" aria-hidden="true"></i><b>2</b></span>')
   + row("threshold", "Soglia", "4")
   + row("prize", "Premio dell'Areté", "+3")
   + row("type", "Tipo", "Accidentale")
@@ -144,7 +144,11 @@ assert.match(css, /\.wod5e-mage-roll-victory\s*\{[^}]*text-transform:\s*uppercas
 // La carta: le righe in griglia, la fascia gialla, la fila dei tasti.
 assert.match(css, /\.wod5e-mage-roll-card\s*\{[^}]*grid-template-columns: max-content minmax\(0, 1fr\);/s);
 assert.match(css, /\.wod5e-mage-roll-row\s*\{\s*display: contents;/);
-assert.match(css, /\.chat-message \.roll-result-label\.failure\.wod5e-mage-roll-open\s*\{[^}]*background-color: #c99a1e;/s);
+assert.match(css, /\.chat-message \.roll-result-label\.failure\.wod5e-mage-roll-open\s*\{[^}]*background-color: var\(--wod5e-mage-avviso, #c99a1e\);/s);
+// Il rosso è solo del Paradosso (Blue, 26/11): il tiro impossibile e le Condizioni che fanno fallire si dicono in ambra.
+assert.match(css, /\.wod5e-mage-tiro-esito\.impossibile > b\s*\{\s*color: var\(--wod5e-mage-avviso, #c99a1e\);/);
+assert.match(css, /\.wod5e-mage-verdetto-condizioni\.fallisce > p\s*\{\s*color: var\(--wod5e-mage-avviso, #c99a1e\);/);
+assert.doesNotMatch(css.slice(css.indexOf(".wod5e-mage-verdetto-condizioni {"), css.indexOf(".wod5e-mage-verdetto-condizioni > label")), /--mage-rosso/);
 assert.match(css, /\.wod5e-mage-roll-actions > \.wod5e-mage-roll-action\s*\{/);
 assert.doesNotMatch(css, /\.wod5e-mage-volonta > button|\.wod5e-mage-sforzo > button|wod5e-mage-volonta-aggravato|roll-note-onestep/);
 

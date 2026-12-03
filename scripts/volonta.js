@@ -1,4 +1,5 @@
 import { calculateAreteSuccesses } from "./arete-dice-pool.js";
+import { dadoDelGioco } from "./base/sigla-dado.js";
 import { MODULE_ID } from "./constants.js";
 import { isMageActor } from "./mage-dice.js";
 import { calculateRamoCSuccesses, RAMO, resolveSuccessFrom, successModifier, SUCCESS_FROM } from "./ramo-c.js";
@@ -90,6 +91,15 @@ function diceTerms(roll) {
   return { basic, advanced };
 }
 
+/**
+ * Il tiro è un tiro di riserva, cioè coi dadi della riserva (`dm`) o coi rossi
+ * (`dp`)? Un tiro d'iniziativa (`1d10`) o un dado tirato a mano in chat non lo
+ * sono: lì la Volontà non c'entra e il tasto non compare.
+ */
+export function tiroDiRiserva(roll) {
+  return (roll?.terms ?? []).some((term) => Array.isArray(term?.results) && dadoDelGioco(term));
+}
+
 function speakerActor(message) {
   const actor = ChatMessage.getSpeakerActor?.(message.speaker) ?? game.actors?.get(message.speaker?.actor);
   return actor ?? null;
@@ -123,6 +133,7 @@ export function renderUsed(used, format) {
 export function decorateVolonta(message, html) {
   const roll = message?.rolls?.[0];
   if (!roll || !html?.querySelector) return false;
+  if (!tiroDiRiserva(roll)) return false;
   const target = html.querySelector(".dice-result");
   if (!target || target.querySelector(".wod5e-mage-volonta-reroll, .wod5e-mage-roll-note-volonta")) return false;
 

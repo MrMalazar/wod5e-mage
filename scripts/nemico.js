@@ -15,15 +15,17 @@
  *   soglie     { physical, social, mental }: i successi che servono a chi agisce contro di lui (il Sistema, 14/11);
  *              non scritta, vale la soglia fissa: metà della riserva del campo, per eccesso
  *   casi       { id: { nome, campo, soglia | dadi, skill, sort } }: una soglia o una riserva per una cosa precisa
- *   azioni     { id: { nome, testo, riserva, senzaTiro, danno, aggravato, portata, condizione, limite, soglia,
+ *   azioni     { id: { nome, testo, riserva, senzaTiro, danno, aggravato, portata, condizione, limite, difesa,
  *                      note, bonusSoglia, bonusA, sort } }; le azioni nate da un'arma hanno l'id «arma:<idOggetto>»
- *              e nella bandiera stanno solo i campi cambiati a mano
+ *              e nella bandiera stanno solo i campi cambiati a mano. `difesa` è come si difende chi la subisce
+ *              (il Sistema, voce Confronto): il Narratore tira la riserva e i successi sono la soglia della
+ *              difesa, oppure prende la metà e non tira; la coppia la scrive l'azione
  *   attive     { idAzione: true }: le azioni senza tiro accese («Usa»)
  *   effetti    { id: { nome, testo, tipo, catalogo, sort } }: quello che ha di suo senza tirare
  *   magick     { on, arete, domini: { sfera: true }, tipo, effetti: { id: EFFETTO } }
  *   note       { vuole, molla }
  *
- * Un EFFETTO di Magick: { nome, breve, testo, resiste: { attribute, skill, testo },
+ * Un EFFETTO di Magick: { nome, breve, testo, resiste: { difesa, attribute, skill, testo },
  * dominio, come, da, formula, ambiti: { ambito: livello }, soglia, sort }.
  * La soglia è il conto dei suoi Ambiti con l'Areté del nemico (il Sistema:
  * l'Ambito più alto, Epicità compresa, più 1 per ogni altro sopra l'Areté;
@@ -47,7 +49,7 @@ import { ATTRIBUTE_KEYS } from "./tratti-icone.js";
 import { findFormula, formulaThresholds, prepareGrimorioFormule } from "./grimorio.js";
 import { POTERI, quattroParti } from "./poteri.js";
 import { EPIC_MIN, EPIC_SCOPE, epicita, SCOPES, SCOPES_PER_CAST, SCOPE_ICONS, SCOPE_MAX_LEVEL, scopeMin, scopeModes } from "./scopes.js";
-import { contaSuccessi, contoAmbiti, sogliaFissa, SOGLIA_MIN } from "./sistema.js";
+import { contaSuccessi, contoAmbiti, DIFESE, DIFESE_FISICHE, DIFESE_ORDINE, difeseDelNemico, MODI_DIFESA, sogliaFissa, SOGLIA_MIN } from "./sistema.js";
 import { SPHERES } from "./spheres.js";
 
 export const NEMICO_FLAG = "nemico";
@@ -262,9 +264,9 @@ export function sogliaDagliAmbiti(livelli = {}, arete = 1) {
 
 /**
  * I danni di un effetto di Magick con la lente Danni (il Sistema): un dado dei
- * danni per livello di Potenza, dove la scintilla fa 2 danni e la stellina 4.
+ * danni per livello di Intensità, dove la scintilla fa 2 danni e la stellina 4.
  * Torna i dadi da tirare. Fino alla 1.40.0 era un numero fisso, l'Areté più
- * la Potenza.
+ * l'Intensità.
  */
 export function danniMagick(potenza) {
   return Math.min(intero(potenza), SCOPE_MAX_LEVEL);
@@ -602,6 +604,59 @@ export function carteCampi(system = {}, dati = datiNemico(), { casi = [], malus 
   });
 }
 
+/**
+ * Come si difende chi subisce un'azione (il Sistema, 1/12). «colpo» è il colpo
+ * da vicino: il giocatore sceglie se schivare (Destrezza più Atletica) o
+ * parare (Destrezza più Mischia); «schivare» è il colpo da lontano, che non
+ * si para; poi le tre difese della scheda.
+ */
+export const DIFESE_AZIONE = Object.freeze(["colpo", "schivare", ...DIFESE_ORDINE]);
+
+/**
+ * La difesa che un'azione chiede (il Sistema, voce Confronto): quella scritta
+ * nell'azione; per il colpo di un'arma, schivare o parare da vicino e solo
+ * schivare da lontano. Un'azione scritta a mano senza difesa resta da
+ * completare: la coppia la scrive l'azione, non la riserva con cui il nemico
+ * agisce. `modi` sono i modi fra cui il giocatore sceglie.
+ */
+export function difesaDellAzione(azione = {}) {
+  const scritta = DIFESE_AZIONE.includes(testo(azione?.difesa)) ? testo(azione.difesa) : "";
+  const dallArma = testo(azione?.arma) ? (azione?.aDistanza ? "schivare" : "colpo") : "";
+  const id = scritta || dallArma;
+  return { id, scritta, modi: id === "colpo" ? ["schivare", "parare"] : (id ? [id] : []) };
+}
+
+/** Il nome di un modo di difendersi con la sua coppia: «Animo (Autocontrollo + Fermezza)», «Schivare (Destrezza + Atletica)». */
+export function nomeDifesa(modo, { attributi = {}, abilita = {}, localize = (k) => k, coppia = true } = {}) {
+  const id = testo(modo);
+  if (!MODI_DIFESA.includes(id)) return "";
+  const nome = String(localize(`WOD5E_MAGE.Difese.${id}`));
+  if (!coppia) return nome;
+  const fisica = DIFESE_FISICHE[id];
+  const parti = fisica
+    ? [attributi[fisica.attribute] ?? fisica.attribute, abilita[fisica.skill] ?? nomeAbilita(fisica.skill, { localize })]
+    : DIFESE[id].map((chiave) => attributi[chiave] ?? chiave);
+  return `${nome} (${parti.join(" + ")})`;
+}
+
+/**
+ * Le tre difese del nemico per la scheda (il Sistema, 1/12): Animo e Lucidità
+ * dalla più grande fra Sociale e Mentale, Guardia dalla più grande fra Fisico
+ * e Mentale. `soglia` è la metà, per chi agisce contro di lui nel Confronto;
+ * `intera` vale contro gli incantesimi. Seguono le riserve scritte.
+ */
+export function difeseScheda(system = {}, { localize = (k) => k, format = (k, d) => `${k} ${JSON.stringify(d)}` } = {}) {
+  const pools = oggetto(system?.standarddicepools);
+  const intere = difeseDelNemico(Object.fromEntries(CAMPI.map((campo) => [campo, intero(pools[campo]?.value)])));
+  return DIFESE_ORDINE.map((id) => ({
+    id,
+    label: String(localize(`WOD5E_MAGE.Difese.${id}`)),
+    intera: intere[id],
+    soglia: sogliaFissa(intere[id]),
+    hint: format("WOD5E_MAGE.Nemico.DifesaHint", { nome: String(localize(`WOD5E_MAGE.Difese.${id}`)), soglia: sogliaFissa(intere[id]), intera: intere[id] })
+  }));
+}
+
 /** Le portate delle armi (le parole dell'Ambito Portata, lente Scontro): come stanno nei dettagli dell'arma. */
 export const PORTATE_ARMA = Object.freeze(["A contatto", "Due passi", "La stanza", "Un tiro di pistola", "La strada", "Un tiro di fucile", "Un tiro lungo", "Un cecchino"]);
 
@@ -625,7 +680,9 @@ export function azioneDaArma(item, { casi = [], localize = (k) => k } = {}) {
     portata: testo(item?.flags?.[MODULE_ID]?.dettagli),
     condizione: "",
     limite: "",
-    soglia: 0,
+    // Come si difende chi la subisce: vuota, la dice il campo della riserva (un colpo a distanza si schiva soltanto).
+    difesa: "",
+    aDistanza: tipo === "ranged",
     note: "",
     bonusSoglia: 0,
     bonusA: "",
@@ -659,14 +716,14 @@ export function sceltaRiserve(casi = [], localize = (k) => k) {
  * cambiati a mano sopra), ognuna col testo in breve, la riserva col numero
  * già scalato, e se è senza tiro il tasto Usa e il suo stato.
  */
-export function azioniDelNemico(dati = datiNemico(), items = [], { system = {}, casi = [], malus = malusCondizioni([]), aperte = new Set(), localize = (k) => k, format = (k, d) => `${k} ${JSON.stringify(d)}`, lang = "it" } = {}) {
+export function azioniDelNemico(dati = datiNemico(), items = [], { system = {}, casi = [], malus = malusCondizioni([]), aperte = new Set(), attributi = {}, abilita = {}, localize = (k) => k, format = (k, d) => `${k} ${JSON.stringify(d)}`, lang = "it" } = {}) {
   const righe = [];
   const armi = (items ?? []).filter((item) => item?.type === "weapon");
   for (const item of armi) {
     const base = azioneDaArma(item, { casi, localize });
     const scritti = oggetto(dati.azioni[base.id]);
     // Danno, Aggravato e portata restano dell'arma: a mano si cambia il resto.
-    const { danno: _d, aggravato: _a, portata: _p, arma: _arma, ...cambiati } = scritti;
+    const { danno: _d, aggravato: _a, portata: _p, arma: _arma, aDistanza: _distanza, ...cambiati } = scritti;
     righe.push({ ...base, ...cambiati, nome: testo(cambiati.nome) || base.nome });
   }
   for (const [index, row] of righeOrdinate(dati.azioni, lang).entries()) {
@@ -696,9 +753,14 @@ export function azioniDelNemico(dati = datiNemico(), items = [], { system = {}, 
       condizione,
       portata,
       limite: testo(azione.limite),
-      // La soglia del bersaglio: i successi che servono al nemico. Non scritta, ne serve uno.
-      soglia: intero(azione.soglia),
-      servono: Math.max(intero(azione.soglia), SOGLIA_MIN),
+      // Chi subisce l'azione tira la difesa (il Sistema, voce Confronto): contro i successi del nemico, quando
+      // il Narratore tira; contro metà della riserva, per eccesso, quando prende la metà. La riserva è già scalata.
+      difesa: (() => {
+        const difesa = difesaDellAzione(azione);
+        const modi = difesa.modi.map((modo) => ({ id: modo, label: String(localize(`WOD5E_MAGE.Difese.${modo}`)), coppia: nomeDifesa(modo, { attributi, abilita, localize }) }));
+        return { ...difesa, modi, manca: !modi.length, label: modi.length ? modi.map((modo) => modo.label).join(localize("WOD5E_MAGE.Nemico.DifesaOppure")) : String(localize("WOD5E_MAGE.Nemico.DifesaDaScegliere")) };
+      })(),
+      sogliaDifesa: sogliaFissa(scalata.totale),
       note: testo(azione.note),
       bonusSoglia: Math.trunc(Number(azione.bonusSoglia) || 0),
       bonusA: testo(azione.bonusA),
@@ -708,8 +770,10 @@ export function azioniDelNemico(dati = datiNemico(), items = [], { system = {}, 
       testo: testo(azione.testo),
       // Il testo in breve, quando non è scritto a mano: danno · Condizione · portata.
       breve: { pezzi, condizione, portata },
-      // I dadi sono la riserva scalata, tutta: la soglia del bersaglio non ne toglie.
-      riserva: { ...riserva, ...scalata, dadi: scalata.totale, verso: versoDi(scalata.totale, scalata.base), hint: scalata.cambiata ? format("WOD5E_MAGE.Nemico.TiraScalataHint", { nome: riserva.label, base: scalata.base, voci: vociTesto(scalata.voci), dadi: scalata.totale }) : format("WOD5E_MAGE.Nemico.TiraHint", { nome: riserva.label, conto: scalata.totale }) }
+      // I dadi sono la riserva scalata, tutta: il Narratore la tira, e i successi sono la soglia della difesa.
+      riserva: { ...riserva, ...scalata, dadi: scalata.totale, verso: versoDi(scalata.totale, scalata.base), hint: scalata.cambiata ? format("WOD5E_MAGE.Nemico.TiraScalataHint", { nome: riserva.label, base: scalata.base, voci: vociTesto(scalata.voci), dadi: scalata.totale }) : format("WOD5E_MAGE.Nemico.TiraHint", { nome: riserva.label, conto: scalata.totale }) },
+      // Il sorvolo del tasto piccolo: la metà, cioè la soglia senza tirare, e da dove viene.
+      metaHint: format("WOD5E_MAGE.Nemico.AzioneHint", { soglia: sogliaFissa(scalata.totale), riserva: riserva.label, dadi: scalata.totale })
     };
   });
 }
@@ -797,10 +861,34 @@ export function effettiDelNemico(dati = datiNemico(), { aperte = new Set(), pote
   });
 }
 
-/** Il testo del tiro di resistenza: quello scritto, o Attributo + Abilità coi loro nomi. */
+/**
+ * La difesa che due tratti scritti a mano fanno insieme: due Attributi che sono
+ * una delle tre difese, o Destrezza con Atletica o Mischia. Altrimenti niente.
+ */
+export function difesaDellaCoppia(attribute, skill) {
+  const primo = testo(attribute).replace(/^attribute:/, "");
+  const secondo = testo(skill);
+  if (!primo || !secondo) return "";
+  if (secondo.startsWith("attribute:")) {
+    const coppia = [primo, secondo.slice("attribute:".length)].sort().join("+");
+    return DIFESE_ORDINE.find((id) => [...DIFESE[id]].sort().join("+") === coppia) ?? "";
+  }
+  const abilita = secondo.replace(/^skill:/, "");
+  return Object.keys(DIFESE_FISICHE).find((id) => DIFESE_FISICHE[id].attribute === primo && DIFESE_FISICHE[id].skill === abilita) ?? "";
+}
+
+/** La difesa con cui si resiste a un effetto: quella scelta, o quella che i due tratti scritti fanno insieme. */
+export function difesaDellaResistenza(resiste = {}) {
+  const r = oggetto(resiste);
+  const scelta = testo(r.difesa);
+  return MODI_DIFESA.includes(scelta) ? scelta : difesaDellaCoppia(r.attribute, r.skill);
+}
+
+/** Il testo del tiro di resistenza: quello scritto, la difesa scelta, o Attributo + Abilità coi loro nomi. */
 export function resistenzaTesto(resiste = {}, { attributi = {}, abilita = {}, localize = (k) => k } = {}) {
   const r = oggetto(resiste);
   if (testo(r.testo)) return testo(r.testo);
+  if (MODI_DIFESA.includes(testo(r.difesa))) return nomeDifesa(r.difesa, { attributi, abilita, localize });
   const nomeTratto = (chiave) => {
     const id = String(chiave ?? "").replace(/^(attribute|skill):/, "");
     if (!id) return "";
@@ -821,7 +909,7 @@ export function effettoDaFormula(formula, { indice = 0, arete = 1 } = {}) {
     nome: String(formula.name ?? ""),
     breve: String(formula.use ?? ""),
     testo: String(formula.intro ?? ""),
-    resiste: { attribute: "", skill: "", testo: "" },
+    resiste: { difesa: "", attribute: "", skill: "", testo: "" },
     dominio: "",
     come: "accidentale",
     da: "grimorio",
@@ -895,7 +983,7 @@ export function ambitiAMano(mano = {}, { arete = 1, localize = (k) => k } = {}) 
     potenza: potenza?.level ?? 0,
     soglia: conto.soglia,
     ambiti: conto.ambiti,
-    // «Potenza 4 +1 Epicità»: l'Ambito che fa da base, e un +1 per ogni altro sopra l'Areté.
+    // «Intensità 4 +1 Epicità»: l'Ambito che fa da base, e un +1 per ogni altro sopra l'Areté.
     conto: [base ? `${nomeAmbito(base.id)} ${base.level}` : "", ...conto.aggiunte.map((id) => `+1 ${nomeAmbito(id)}`)].filter(Boolean).join(" "),
     danni,
     fuoriTetto: conto.fuoriTetto
@@ -1085,7 +1173,7 @@ export function prepareNemicoContext({ actor = {}, items = [], salute = null, st
   const aperte = stato.aperte instanceof Set ? stato.aperte : new Set(stato.aperte ?? []);
   const casi = casiDelNemico(system, dati, { nomi, localize, lang });
   const malus = malusCondizioni(items);
-  const azioni = azioniDelNemico(dati, items, { system, casi, malus, aperte, localize, format, lang });
+  const azioni = azioniDelNemico(dati, items, { system, casi, malus, aperte, attributi: nomiAttributi, abilita: nomiAbilita, localize, format, lang });
   const magick = magickDelNemico(dati, { aperte, attributi: nomiAttributi, abilita: nomiAbilita, localize, format, lang });
   const natura = naturaDi(dati, system.spcType);
   // La disposizione: quella del token se la scheda è di un token, altrimenti quella del prototipo.
@@ -1134,6 +1222,8 @@ export function prepareNemicoContext({ actor = {}, items = [], salute = null, st
     },
     soglie: dati.soglie,
     carte: carteCampi(system, dati, { casi, malus, localize, format }),
+    // Le tre difese (1/12), sotto le riserve: la soglia nel Confronto e il valore intero contro gli incantesimi.
+    difese: difeseScheda(system, { localize, format }),
     casi,
     riserve: sceltaRiserve(casi, localize),
     azioni,
@@ -1159,6 +1249,9 @@ export function prepareNemicoContext({ actor = {}, items = [], salute = null, st
     attributiScelta,
     abilitaScelta,
     secondoTratto,
+    // Le tendine delle difese: per un'azione, la coppia con cui si difende chi la subisce; per un effetto di Magick, con cosa si resiste.
+    difeseAzione: DIFESE_AZIONE.map((id) => ({ id, label: String(localize(`WOD5E_MAGE.Nemico.DifeseAzione.${id}`)) })),
+    difeseResistenza: MODI_DIFESA.map((id) => ({ id, label: nomeDifesa(id, { attributi: nomiAttributi, abilita: nomiAbilita, localize }) })),
     condizioniNomi: CONDIZIONI.map((entry) => entry.name),
     // La tendina della Condizione di un'azione (29/9): per famiglia, poi i lievi e lo scontro, col grado.
     condizioniGruppi: gruppiDelleCondizioni(),
@@ -1168,6 +1261,39 @@ export function prepareNemicoContext({ actor = {}, items = [], salute = null, st
       ...casi.filter((caso) => caso.soglia !== null).map((caso) => ({ id: `caso:${caso.id}`, label: caso.nome }))
     ],
     dati
+  };
+}
+
+/**
+ * Il contesto della carta di un'azione contro un giocatore quando il Narratore
+ * prende la metà (il Sistema, voce Confronto): il nemico non tira, e metà
+ * della riserva con cui agisce, già scalata dalle Condizioni, per eccesso, è
+ * la soglia della difesa. `modi` sono le difese fra cui il giocatore sceglie;
+ * se la difesa fallisce il colpo fa il danno dell'arma più il margine.
+ */
+export function contoDellAzione({ nome = "", riserva = null, bersaglio = null, danno = 0, aggravato = false, condizione = "", modi = [], localize = (k) => k, format = (k, d) => `${k} ${JSON.stringify(d)}` } = {}) {
+  const scalata = riserva ?? riservaScalata(0, []);
+  const dadi = intero(scalata.totale);
+  const soglia = sogliaFissa(dadi);
+  const titolo = bersaglio?.name ? format("WOD5E_MAGE.Nemico.TiroSu", { azione: nome, bersaglio: bersaglio.name }) : format("WOD5E_MAGE.Nemico.TiroTitolo", { azione: nome });
+  const parti = [`${scalata.label ?? ""} ${scalata.base}`.trim(), ...(scalata.voci ?? []).map((v) => `${valoreVoce(v)} ${v.nome}`)];
+  const conto = scalata.cambiata
+    ? format("WOD5E_MAGE.Nemico.MetaConto", { conto: parti.join(" "), dadi, soglia })
+    : format("WOD5E_MAGE.Nemico.MetaContoSemplice", { nome: scalata.label ?? "", dadi, soglia });
+  const esito = [];
+  if (intero(danno)) esito.push(format("WOD5E_MAGE.Nemico.DannoPiuMargine", { danno: intero(danno), tipo: localize(aggravato ? "WOD5E_MAGE.Nemico.Aggravati" : "WOD5E_MAGE.Nemico.Superficiali") }));
+  if (testo(condizione)) esito.push(testo(condizione));
+  return {
+    titolo,
+    conto,
+    dadi,
+    soglia,
+    esito: esito.join(" · "),
+    danno: intero(danno),
+    aggravato: Boolean(aggravato),
+    condizione: testo(condizione),
+    modi: (modi ?? []).map((modo) => ({ id: testo(modo?.id), label: testo(modo?.label), coppia: testo(modo?.coppia) })).filter((modo) => MODI_DIFESA.includes(modo.id)),
+    bersaglio: bersaglio ? { uuid: String(bersaglio.uuid ?? ""), name: String(bersaglio.name ?? "") } : null
   };
 }
 
@@ -1184,12 +1310,26 @@ export function gruppiOggetti(oggetti, localize = (k) => k) {
  * Il contesto della carta del tiro di un'azione o di una riserva: il titolo
  * («Spara · su Guendalina»), il conto («Pistola 7 −2 Atterrato = 5 dadi ·
  * soglia 3»), e cosa applicare se riesce. Si tira tutta la riserva scalata e
- * servono successi pari alla soglia del bersaglio (almeno uno); il danno di
- * un colpo è quello dell'arma più il margine, e lo conta la carta a tiro fatto.
+ * servono successi pari alla soglia (almeno uno). Con `modi`, cioè quando il
+ * tiro è l'azione contro qualcuno che si difende (il Sistema, voce
+ * Confronto), soglia non ce n'è: i successi del nemico sono la soglia della
+ * difesa, e il danno è quello dell'arma più il margine, contato a difesa fatta.
  */
-export function contoDelTiro({ nome = "", riserva = null, soglia = 0, bersaglio = null, danno = 0, aggravato = false, condizione = "", localize = (k) => k, format = (k, d) => `${k} ${JSON.stringify(d)}` } = {}) {
+export function contoDelTiro({ nome = "", riserva = null, soglia = 0, bersaglio = null, danno = 0, aggravato = false, condizione = "", modi = null, localize = (k) => k, format = (k, d) => `${k} ${JSON.stringify(d)}` } = {}) {
   const scalata = riserva ?? riservaScalata(0, []);
   const dadi = intero(scalata.totale);
+  if (modi) {
+    const base = contoDellAzione({ nome, riserva, bersaglio, danno, aggravato, condizione, modi, localize, format });
+    const voci = [`${scalata.label ?? ""} ${scalata.base}`.trim(), ...(scalata.voci ?? []).map((v) => `${valoreVoce(v)} ${v.nome}`)];
+    return {
+      ...base,
+      soglia: 0,
+      contro: true,
+      conto: scalata.cambiata
+        ? format("WOD5E_MAGE.Nemico.ContoContro", { conto: voci.join(" "), dadi })
+        : format("WOD5E_MAGE.Nemico.ContoControSemplice", { nome: scalata.label ?? "", dadi })
+    };
+  }
   const servono = Math.max(intero(soglia), SOGLIA_MIN);
   const titolo = bersaglio?.name ? format("WOD5E_MAGE.Nemico.TiroSu", { azione: nome, bersaglio: bersaglio.name }) : format("WOD5E_MAGE.Nemico.TiroTitolo", { azione: nome });
   const parti = [`${scalata.label ?? ""} ${scalata.base}`.trim(), ...scalata.voci.map((v) => `${valoreVoce(v)} ${v.nome}`)];

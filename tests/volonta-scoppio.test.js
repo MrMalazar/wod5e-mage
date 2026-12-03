@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { burstDamage, paradoxAfterBurst } from "../scripts/paradox-burst.js";
-import { pickRerollDice, recountCard, rerollableDice, renderRerollButton, renderUsed, systemTotal, volontaState, REROLL_MAX } from "../scripts/volonta.js";
+import { paradoxAfterBurst } from "../scripts/paradox-burst.js";
+import { pickRerollDice, recountCard, renderRerollButton, renderUsed, REROLL_MAX, rerollableDice, systemTotal, tiroDiRiserva, volontaState } from "../scripts/volonta.js";
 import { saluteWithDamage } from "../scripts/salute.js";
 import { getMagickBalance, getParadoxFloor } from "../scripts/magick-balance.js";
 
-// Lo Scoppio: danni pari alla soglia, ogni due 10 un aggravato, la Ruota scarica.
-assert.deepEqual(burstDamage({ eyes: 0, tens: 0, threshold: 5 }), { total: 0, pa: 0, ps: 0 });
-assert.deepEqual(burstDamage({ eyes: 1, tens: 0, threshold: 4 }), { total: 4, pa: 0, ps: 4 });
-assert.deepEqual(burstDamage({ eyes: 3, tens: 2, threshold: 4 }), { total: 4, pa: 1, ps: 3 });
-assert.deepEqual(burstDamage({ eyes: 4, tens: 4, threshold: 1 }), { total: 1, pa: 1, ps: 0 });
+// Lo Scoppio (il Sistema, 1/12): l'Ustione la prende il Narratore, e la Ruota si scarica di altrettanto, fino al pavimento.
 assert.equal(paradoxAfterBurst(6, 4, 0), 2);
 assert.equal(paradoxAfterBurst(6, 9, 3), 3);
 assert.equal(paradoxAfterBurst(2, 0, 0), 2);
@@ -109,3 +105,19 @@ assert.match(readFileSync(new URL("../scripts/tiro-scheda.js", import.meta.url),
 }
 
 console.log("Volontà e Scoppio: test passati.");
+
+// Il tasto della Volontà sta solo sotto i tiri di riserva (dm, dp): un tiro
+// d'iniziativa o un dado tirato a mano in chat non si ritira.
+const termine = (denomination, results = [{ result: 3 }]) => ({ denomination, results });
+assert.equal(tiroDiRiserva({ terms: [termine("m"), { operator: "+" }, termine("p", [])] }), true, "un tiro della scheda");
+assert.equal(tiroDiRiserva({ terms: [termine("p")] }), true, "solo rossi");
+assert.equal(tiroDiRiserva({ terms: [termine("d")] }), false, "l'iniziativa, 1d10");
+assert.equal(tiroDiRiserva({ terms: [{ number: 3 }] }), false, "un numero secco");
+// In Foundry la sigla sta sulla classe del dado; l'oggetto dice solo «d10», uguale per tutti.
+class DadoFinto { static DENOMINATION = "d"; constructor(results) { this.results = results; } get denomination() { return "d10"; } }
+class RiservaFinta extends DadoFinto { static DENOMINATION = "m"; }
+class RossoFinto extends DadoFinto { static DENOMINATION = "p"; }
+assert.equal(tiroDiRiserva({ terms: [new RiservaFinta([{ result: 3 }]), { operator: "+" }, new RossoFinto([])] }), true, "il tiro della scheda, come lo salva Foundry");
+assert.equal(tiroDiRiserva({ terms: [new DadoFinto([{ result: 7 }])] }), false, "l'iniziativa, come la salva Foundry");
+assert.equal(tiroDiRiserva(null), false);
+

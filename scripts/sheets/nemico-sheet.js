@@ -25,7 +25,7 @@ import { openCatalogoPerNemico } from "../catalogo-poteri.js";
 import { POTERI } from "../data/poteri.js";
 import { findFormula } from "../grimorio.js";
 import { CAMPI, datiNemico, effettoDaFormula, effettoDaPotere, idNuovo, malusCondizioni, manoDelNarratore, MODI, modoDelNemico, NEMICO_FLAG, numeroDelCampo, partiDelPotere, prepareNemicoContext, puoAlzare, riservaDellAzione, riservaScalata, sogliaDagliAmbiti } from "../nemico.js";
-import { lanciaNemico, tiraNemico } from "../nemico-chat.js";
+import { annunciaAzione, lanciaNemico, tiraNemico } from "../nemico-chat.js";
 import { onGuidedItemCreate, onGuidedItemEdit } from "../oggetti-guidati.js";
 import { modDelMondo, POTERI_MOD_SETTING } from "../poteri-mod.js";
 import { getSalute, onSaluteCellChange, onSaluteDanni, onSaluteReset, onSaluteRiposo } from "../salute.js";
@@ -176,11 +176,24 @@ async function onNemicoTira(event, target) {
   await tiraNemico(this.actor, { nome, riserva: { ...riserva, ...scalata }, soglia: 0 });
 }
 
+/**
+ * Il tasto di un'azione (il Sistema, voce Confronto): il Narratore tira la
+ * riserva del nemico, e i successi sono la soglia della difesa di chi la
+ * subisce. Sotto la carta del tiro sta il tasto «Difenditi».
+ */
 async function onNemicoAzioneTira(event, target) {
   event.preventDefault();
   const azione = this.contesto().azioni.find((row) => row.id === target.dataset.azione);
   if (!azione || azione.senzaTiro) return;
-  await tiraNemico(this.actor, { nome: azione.nome, riserva: azione.riserva, soglia: azione.soglia, danno: azione.danno, aggravato: azione.aggravato, condizione: azione.condizione });
+  await tiraNemico(this.actor, { nome: azione.nome, riserva: azione.riserva, danno: azione.danno, aggravato: azione.aggravato, condizione: azione.condizione, difesa: azione.difesa });
+}
+
+/** La metà: il Narratore non tira, e va in chat la carta con la soglia, metà della riserva. Per comparse, folle e nemici nascosti. */
+async function onNemicoAzioneMeta(event, target) {
+  event.preventDefault();
+  const azione = this.contesto().azioni.find((row) => row.id === target.dataset.azione);
+  if (!azione || azione.senzaTiro) return;
+  await annunciaAzione(this.actor, azione);
 }
 
 /** «Usa»: accende l'effetto dell'azione senza tiro; un altro clic lo spegne (e il suo turno dopo, in combattimento). */
@@ -339,7 +352,7 @@ async function onNemicoLente(event, target) {
   event.preventDefault();
   const scope = String(target.dataset.scope ?? "");
   this._stato.mano.lenti ??= {};
-  // La lente dopo, in giro fra le due o tre dell'Ambito (29/9: Potenza,
+  // La lente dopo, in giro fra le due o tre dell'Ambito (29/9: Intensità,
   // Condizioni e Precisione ne hanno tre).
   const quante = Math.max(scopeLensIds(scope).length, 1);
   this._stato.mano.lenti[scope] = ((Math.trunc(Number(this._stato.mano.lenti[scope]) || 0)) + 1) % quante;
@@ -384,7 +397,7 @@ async function onNemicoManoAggiungi(event) {
     nome: String(mano.nome ?? "").trim() || localize("WOD5E_MAGE.Nemico.EffettoNuovo"),
     breve: String(mano.cosa ?? "").trim(),
     testo: "",
-    resiste: { attribute: String(mano.attribute ?? ""), skill: String(mano.skill ?? ""), testo: String(mano.resisteTesto ?? "").trim() },
+    resiste: { difesa: String(mano.difesa ?? ""), attribute: String(mano.attribute ?? ""), skill: String(mano.skill ?? ""), testo: String(mano.resisteTesto ?? "").trim() },
     dominio: String(mano.dominio ?? ""),
     come: mano.come === "volgare" ? "volgare" : "accidentale",
     da: "mano",
@@ -511,6 +524,7 @@ export class NemicoSheet extends SPCActorSheet {
       nemicoArmatura: onNemicoArmatura,
       nemicoTira: onNemicoTira,
       nemicoAzioneTira: onNemicoAzioneTira,
+      nemicoAzioneMeta: onNemicoAzioneMeta,
       nemicoAzioneUsa: onNemicoAzioneUsa,
       nemicoAzioneApri: onNemicoAzioneApri,
       nemicoAzioneNuova: onNemicoAzioneNuova,

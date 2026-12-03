@@ -8,6 +8,50 @@ An early-stage Foundry VTT module that adds Mage support to the community
 - Foundry Virtual Tabletop 14
 - World of Darkness 5e (`wod5e`) 5.3.1 or newer
 
+## Rules of 1 December 2026 (1.47.0)
+
+Since 1.47.0 the module carries the same rules as the standalone M6 system
+for Foundry (`M6-Fan-Made` 0.7.0): the rule files are the same files, ported
+with the names of this module. Where an older paragraph of this document
+says otherwise, this section holds.
+
+- **Burn (Ustione).** The Storyteller takes it. When a card with an eye on
+  the Paradox dice reaches the chat, the active Storyteller's client adds as
+  many Paradox points as the threshold to the Storyteller's pool and
+  discharges the Mage's Wheel by as much, down to the permanent floor. No
+  damage is marked on Health: damage to the Mage is an effect of the Paradox
+  menu. A card that arrived with no Storyteller connected keeps one fallback
+  button, "Prende l'Ustione". The Paradox Burst from the Wheel follows the
+  same rule and no longer asks for the kind of effect.
+- **Prime (Primordio).** A power whose Quintessence cost is not covered is
+  paid in Paradox only by a Mage who has the Prime Sphere; without it the
+  power cannot be used.
+- **Scopes.** A Scope goes from 1 to 7, and a Scope that is not used is not
+  there (the first column of the table reads "–"). The Scope `potency` is
+  called Intensità (Intensity).
+- **Attribute roles.** The tooltip of each Attribute names its role
+  (Potenza, Finezza, Resistenza). The Athletics Speciality "Resistenza" is
+  now "Tenacia".
+- **Defences.** Animo (Composure + Resolve), Lucidità (Composure + Wits) and
+  Guardia (Dexterity + Wits) sit under the Attributes; a click puts one in
+  the Roll box in place of Attribute and Skill, with no Speciality. Dodging
+  is Dexterity + Athletics, parrying is Dexterity + Brawl.
+- **Contest (Confronto).** The Storyteller rolls an enemy's action, and its
+  successes are the threshold of the defence; the small "Metà" button takes
+  half the pool, rounded up, without rolling. The chat card carries a
+  "Difenditi" button that opens the Roll box of the target Mage with the
+  defence and the threshold already set, then says whether the blow lands and
+  for how much (weapon damage plus the margin). "Sorpresa" on the card takes
+  2 dice from the defence. Every action says how one defends against it ("Ci
+  si difende con"); a weapon's blow is dodged, and parried at close range.
+- **Spell against a defender.** The "Contro" row of the Roll box takes the
+  defence of the target, whole; the threshold is the higher of the Scopes
+  count and that defence, and the Areté prize gives dice instead of lowering
+  the threshold.
+- Hand-written Conditions weigh on the roll with the dice written on the
+  item; "Ritira con Volontà" appears only under pool rolls; the Storyteller's
+  Board no longer shows a Willpower line.
+
 ## Development installation
 
 Place or link this directory at:

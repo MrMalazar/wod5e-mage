@@ -6474,7 +6474,7 @@
 }
 
 .chat-message .roll-result-label.failure.wod5e-mage-roll-open {
-  background-color: #c99a1e;
+  background-color: var(--wod5e-mage-avviso, #c99a1e);
   color: #1c1710;
   text-shadow: none;
 }
@@ -6637,7 +6637,7 @@
   box-shadow: 0 0 5px var(--mage-rosso, #b5433c);
 }
 
-/* Il tasto dei danni (il Sistema): i dadi dei danni della Potenza, sotto il lancio riuscito. */
+/* Il tasto dei danni (il Sistema): i dadi dei danni dell'Intensità, sotto il lancio riuscito. */
 .wod5e-mage-roll-actions > .wod5e-mage-danni-button {
   background: rgb(143 209 154 / 14%);
   border-color: #6fbf66;
@@ -6704,18 +6704,7 @@
   font-size: 12.5px;
 }
 
-/* I due tasti dell'Ustione, del solo Narratore: Brucia (rosso), Prende per sé (viola). */
-.wod5e-mage-roll-actions > .wod5e-mage-ustione-brucia {
-  background: rgb(224 90 90 / 18%);
-  border-color: #e05a5a;
-  color: #f1dcd8;
-}
-
-.wod5e-mage-roll-actions > .wod5e-mage-ustione-brucia:hover:not(:disabled) {
-  border-color: #ff7a7a;
-  box-shadow: 0 0 5px #e05a5a;
-}
-
+/* Il tasto di riserva dell'Ustione, del solo Narratore: «Prende l'Ustione», in viola. */
 .wod5e-mage-roll-actions > .wod5e-mage-ustione-narratore {
   background: rgb(126 87 194 / 18%);
   border-color: #7e57c2;
@@ -14751,6 +14740,8 @@
   cursor: pointer;
   display: grid;
   height: 86px;
+  /* Il tasto di Foundry centra il contenuto: senza questa riga il binario della griglia va a zero e il sigillo sparisce. */
+  justify-content: stretch;
   left: -43px;
   place-items: center;
   position: absolute;
@@ -19845,7 +19836,7 @@
 /* Il verdetto del Narratore: le Condizioni del tiro, e la casella per dire che non contano. */
 .wod5e-mage-verdetto-condizioni {
   border: 1px solid var(--mage-oro-scuro, #98772b);
-  border-left: 3px solid var(--mage-rosso-chiaro, #e2a79e);
+  border-left: 3px solid var(--mage-tenue, #ab9f85);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -19857,8 +19848,13 @@
   margin: 0;
 }
 
+/* Le Condizioni che fanno fallire il tiro si dicono in ambra: il rosso è solo del Paradosso (Blue, 26/11). */
+.wod5e-mage-verdetto-condizioni.fallisce {
+  border-left-color: var(--wod5e-mage-avviso, #c99a1e);
+}
+
 .wod5e-mage-verdetto-condizioni.fallisce > p {
-  color: var(--mage-rosso-chiaro, #e2a79e);
+  color: var(--wod5e-mage-avviso, #c99a1e);
 }
 
 .wod5e-mage-verdetto-condizioni > label {
@@ -20508,7 +20504,7 @@
   white-space: nowrap;
 }
 
-/* Senza tratti o senza soglia l'esito è spento; con zero dadi il numero è rosso. */
+/* Senza tratti o senza soglia l'esito è spento; con zero dadi il numero è in ambra (il rosso è solo del Paradosso). */
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.spento,
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.spento > span {
   color: var(--mage-tenue);
@@ -20516,10 +20512,10 @@
 }
 
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.impossibile > b {
-  color: var(--mage-rosso-vivo);
+  color: var(--wod5e-mage-avviso, #c99a1e);
 }
 
-/* La riuscita senza tirare in oro; il tiro che fallisce in rosso. */
+/* La riuscita senza tirare in oro; il tiro che fallisce spento, come la fascia in chat: il rosso è solo del Paradosso (Blue, 26/11). */
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.riesce,
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.riesce > span {
   color: var(--mage-oro);
@@ -20527,7 +20523,7 @@
 
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.fallisce,
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.fallisce > span {
-  color: var(--mage-rosso-chiaro);
+  color: var(--mage-tenue);
 }
 
 .wod5e-mage.wod5e.actor.sheet .wod5e-mage-tiro-esito.riesce > i,
@@ -20701,4 +20697,150 @@
 
 .wod5e-mage.wod5e.actor.sheet.wod5e-mage-chiara .wod5e-mage-tiro-paga-tasto.paradosso.acceso {
   color: #FAF0F0;
+}
+
+/* Le difese (1/12): Animo, Lucidità e Guardia in una riga sola sotto gli
+   Attributi, col nome e il valore, che è calcolato. Scelta, la difesa sta
+   nel Tiro al posto di Attributo e Abilità. */
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difese {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa {
+  align-items: center;
+  background: var(--mage-riga-fondo);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--mage-testo);
+  cursor: pointer;
+  display: flex;
+  font-size: 0.86rem;
+  font-weight: 600;
+  gap: 4px;
+  justify-content: space-between;
+  line-height: 1.1;
+  min-height: 26px;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa > b {
+  color: var(--mage-oro);
+  font-size: 1rem;
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa:hover {
+  background: var(--mage-riga-sorvolo);
+  box-shadow: none;
+  color: var(--mage-oro);
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa:focus {
+  box-shadow: none;
+  outline: none;
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa.scelta {
+  background: var(--mage-viola);
+  border-color: var(--mage-viola-chiaro);
+  color: var(--mage-scelta-testo);
+}
+
+.wod5e-mage.wod5e.actor.sheet .wod5e-mage-difesa.scelta > b {
+  color: var(--mage-scelta-testo);
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-chiara .wod5e-mage-difesa {
+  border-color: #E0D5B8;
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-chiara .wod5e-mage-difesa > b,
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-chiara .wod5e-mage-difesa:hover {
+  color: #8A6D2F;
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-chiara .wod5e-mage-difesa.scelta {
+  border-color: #282051;
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-chiara .wod5e-mage-difesa.scelta > b {
+  color: var(--mage-scelta-testo);
+}
+
+/* Le tre difese del nemico (1/12), sotto le riserve: la soglia per chi agisce
+   contro di lui e, fra parentesi, il valore intero contro gli incantesimi. */
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-nemico .wod5e-mage-nemico-difese {
+  align-items: baseline;
+  color: var(--mage-tenue);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  gap: 4px 10px;
+  padding: 2px 4px;
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-nemico .wod5e-mage-nemico-difese > span:first-child {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-nemico .wod5e-mage-nemico-difese small {
+  opacity: 0.75;
+}
+
+/* La metà: il tasto piccolo nella riga aperta di un'azione, per quando il Narratore non tira. */
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-nemico .wod5e-mage-nemico-meta {
+  align-items: center;
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid rgb(152 119 43 / 40%);
+  border-radius: 6px;
+  color: var(--mage-tenue);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.74rem;
+  gap: 5px;
+  line-height: 1.2;
+  min-height: 0;
+  padding: 2px 8px;
+  width: auto;
+}
+
+.wod5e-mage.wod5e.actor.sheet.wod5e-mage-nemico .wod5e-mage-nemico-meta:hover {
+  box-shadow: none;
+  color: var(--mage-oro);
+}
+
+/* La difesa che tiene, sulla carta del tiro di chi si è difeso. */
+.chat-message .wod5e-mage-nemico-esito.difeso {
+  font-weight: 600;
+}
+
+/* «Sorpresa» sotto la carta di un'azione, del solo Narratore: accesa, chi si difende tira con 2 dadi in meno. */
+.chat-message .wod5e-mage-nemico-sorpresa {
+  background: transparent;
+  border: 1px solid rgb(152 119 43 / 55%);
+  border-radius: 7px;
+  color: var(--mage-tenue, #ab9f85);
+  cursor: pointer;
+  font: 600 12px "Signika", sans-serif;
+  padding: 5px 10px;
+  width: 100%;
+}
+
+.chat-message .wod5e-mage-nemico-sorpresa.on {
+  background: rgb(217 168 39 / 18%);
+  border-color: var(--mage-oro, #d9a827);
+  color: var(--mage-oro, #d9a827);
 }
